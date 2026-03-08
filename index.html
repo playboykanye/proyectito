@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ProAct · Oferta y Demanda IA Educativa</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0f2a1e 100%); min-height: 100vh; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const SCENARIOS = [
+  { id:"base", label:"Base", dShift:0, sShift:0, desc:"Situación inicial del mercado de IA educativa." },
+  { id:"demand_up", label:"↑ Demanda", dShift:80, sShift:0, desc:"Crece el interés: más universidades y estudiantes quieren soluciones de IA. El precio sube y la cantidad de equilibrio también." },
+  { id:"both_up", label:"↑ Demanda + ↑ Oferta", dShift:80, sShift:60, desc:"La demanda crece y los proveedores responden: más empresas EdTech, más inversión pública. La cantidad sube mucho; el precio se modera." },
+  { id:"supply_lag", label:"Oferta Lenta", dShift:80, sShift:20, desc:"La demanda crece rápido pero la oferta tarda en reaccionar (regulación, coste de desarrollo). Precio alto, acceso limitado." },
+];
+
+const SLOPE=1.2, D_MAX=400, S_MIN=40, Q_MAX=160, P_MAX=420;
+const W=500, H=340, PAD={left:60,right:30,top:20,bottom:50};
+const PW=W-PAD.left-PAD.right, PH=H-PAD.top-PAD.bottom;
+
+function toSVG(q,p){ return { x: PAD.left+(q/Q_MAX)*PW, y: PAD.top+(1-p/P_MAX)*PH }; }
+function getEq(ds,ss){ const Q=((D_MAX+ds)-(S_MIN-ss))/(2*SLOPE); const P=(S_MIN-ss)+SLOPE*Q; return {Q:Math.max(0,Q),P:Math.max(0,P)}; }
+function getCurve(type,ds,ss){ const pts=[]; for(let i=0;i<=80;i++){ const Q=(i/80)*Q_MAX; const P=type==="d"?(D_MAX+ds)-SLOPE*Q:(S_MIN-ss)+SLOPE*Q; if(P>=0&&P<=P_MAX) pts.push({Q,P}); } return pts; }
+function toPath(pts){ return pts.map((p,i)=>{ const {x,y}=toSVG(p.Q,p.P); return `${i===0?"M":"L"}${x.toFixed(1)},${y.toFixed(1)}`; }).join(" "); }
+
+function App(){
+  const [active,setActive]=React.useState("base");
+  const sc=SCENARIOS.find(s=>s.id===active);
+  const eq=getEq(sc.dShift,sc.sShift);
+  const baseEq=getEq(0,0);
+  const eqSvg=toSVG(eq.Q,eq.P);
+  const baseEqSvg=toSVG(baseEq.Q,baseEq.P);
+  const showBase=active!=="base";
+  const yTicks=[0,100,200,300,400];
+  const xTicks=[0,40,80,120,160];
+
+  const rows=[
+    ["Base","D₀","S₀",getEq(0,0).P.toFixed(0),getEq(0,0).Q.toFixed(0),"Punto de partida"],
+    ["↑ Solo demanda","D₁ ↑","S₀ =",getEq(80,0).P.toFixed(0),getEq(80,0).Q.toFixed(0),"Precio sube, escasez parcial"],
+    ["↑ Demanda + Oferta","D₁ ↑","S₁ ↑",getEq(80,60).P.toFixed(0),getEq(80,60).Q.toFixed(0),"Precio moderado, mucho acceso"],
+    ["Oferta lenta","D₁ ↑","S₀·₅ ↑",getEq(80,20).P.toFixed(0),getEq(80,20).Q.toFixed(0),"Precio alto, brecha de acceso"],
+  ];
+
+  return (
+    <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"32px 16px",fontFamily:"Georgia,serif"}}>
+      <div style={{maxWidth:760,width:"100%"}}>
+        <div style={{textAlign:"center",marginBottom:28}}>
+          <div style={{fontSize:11,letterSpacing:4,color:"#4ade80",textTransform:"uppercase",marginBottom:8,fontFamily:"monospace"}}>ProAct · Economía para Empresarios</div>
+          <h1 style={{color:"#f1f5f9",fontSize:24,fontWeight:"normal",margin:0}}>Oferta y Demanda de IA en Educación</h1>
+          <p style={{color:"#94a3b8",fontSize:13,marginTop:8}}>¿Qué pasa con la oferta cuando sube la demanda de IA educativa?</p>
+        </div>
+
+        <div style={{display:"flex",gap:8,marginBottom:20,flexWrap:"wrap",justifyContent:"center"}}>
+          {SCENARIOS.map(s=>(
+            <button key={s.id} onClick={()=>setActive(s.id)} style={{padding:"8px 16px",borderRadius:6,border:active===s.id?"2px solid #4ade80":"2px solid #334155",background:active===s.id?"rgba(74,222,128,0.12)":"rgba(255,255,255,0.04)",color:active===s.id?"#4ade80":"#94a3b8",fontSize:13,cursor:"pointer",fontFamily:"monospace"}}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{background:"rgba(255,255,255,0.03)",borderRadius:16,border:"1px solid #1e3a2f",padding:"16px 8px 8px",marginBottom:16}}>
+          <svg width="100%" viewBox={`0 0 ${W} ${H}`}>
+            {yTicks.map(p=>{ const {y}=toSVG(0,p); return <g key={p}><line x1={PAD.left} y1={y} x2={W-PAD.right} y2={y} stroke="#1e3a4a" strokeWidth={0.8}/><text x={PAD.left-6} y={y+4} fill="#475569" fontSize={9} textAnchor="end" fontFamily="monospace">{p}</text></g>; })}
+            {xTicks.map(q=>{ const {x}=toSVG(q,0); return <g key={q}><line x1={x} y1={PAD.top} x2={x} y2={H-PAD.bottom} stroke="#1e3a4a" strokeWidth={0.8}/><text x={x} y={H-PAD.bottom+14} fill="#475569" fontSize={9} textAnchor="middle" fontFamily="monospace">{q}</text></g>; })}
+            <line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H-PAD.bottom} stroke="#475569" strokeWidth={1.5}/>
+            <line x1={PAD.left} y1={H-PAD.bottom} x2={W-PAD.right} y2={H-PAD.bottom} stroke="#475569" strokeWidth={1.5}/>
+            <text x={PAD.left-46} y={PAD.top+PH/2} fill="#64748b" fontSize={10} textAnchor="middle" fontFamily="monospace" transform={`rotate(-90,${PAD.left-46},${PAD.top+PH/2})`}>Precio (€)</text>
+            <text x={PAD.left+PW/2} y={H-4} fill="#64748b" fontSize={10} textAnchor="middle" fontFamily="monospace">Cantidad de soluciones IA</text>
+            {showBase && <>
+              <path d={toPath(getCurve("d",0,0))} fill="none" stroke="#1d4ed8" strokeWidth={1.5} strokeDasharray="5,4" opacity={0.4}/>
+              <path d={toPath(getCurve("s",0,0))} fill="none" stroke="#b45309" strokeWidth={1.5} strokeDasharray="5,4" opacity={0.4}/>
+              <circle cx={baseEqSvg.x} cy={baseEqSvg.y} r={5} fill="none" stroke="#64748b" strokeWidth={1.5} opacity={0.5}/>
+              <line x1={PAD.left} y1={baseEqSvg.y} x2={baseEqSvg.x} y2={baseEqSvg.y} stroke="#475569" strokeDasharray="3,3" strokeWidth={1} opacity={0.4}/>
+              <line x1={baseEqSvg.x} y1={baseEqSvg.y} x2={baseEqSvg.x} y2={H-PAD.bottom} stroke="#475569" strokeDasharray="3,3" strokeWidth={1} opacity={0.4}/>
+            </>}
+            <path d={toPath(getCurve("d",sc.dShift,0))} fill="none" stroke="#60a5fa" strokeWidth={2.5} strokeLinecap="round"/>
+            <path d={toPath(getCurve("s",0,sc.sShift))} fill="none" stroke="#fb923c" strokeWidth={2.5} strokeLinecap="round"/>
+            <line x1={PAD.left} y1={eqSvg.y} x2={eqSvg.x} y2={eqSvg.y} stroke="#4ade80" strokeDasharray="4,3" strokeWidth={1.2}/>
+            <line x1={eqSvg.x} y1={eqSvg.y} x2={eqSvg.x} y2={H-PAD.bottom} stroke="#4ade80" strokeDasharray="4,3" strokeWidth={1.2}/>
+            <text x={PAD.left-4} y={eqSvg.y+4} fill="#4ade80" fontSize={9} textAnchor="end" fontFamily="monospace">P*</text>
+            <text x={eqSvg.x} y={H-PAD.bottom+22} fill="#4ade80" fontSize={9} textAnchor="middle" fontFamily="monospace">Q*</text>
+            <circle cx={eqSvg.x} cy={eqSvg.y} r={7} fill="#4ade80" stroke="#0f172a" strokeWidth={2}/>
+          </svg>
+        </div>
+
+        <div style={{display:"flex",gap:12,marginBottom:14,justifyContent:"center"}}>
+          {[{label:"Precio de equilibrio (P*)",value:`${eq.P.toFixed(0)} €`,color:"#4ade80"},{label:"Cantidad de equilibrio (Q*)",value:`${eq.Q.toFixed(0)} uds`,color:"#60a5fa"}].map(item=>(
+            <div key={item.label} style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${item.color}33`,borderRadius:10,padding:"10px 20px",textAlign:"center",flex:1,maxWidth:220}}>
+              <div style={{color:item.color,fontSize:22,fontFamily:"monospace",fontWeight:"bold"}}>{item.value}</div>
+              <div style={{color:"#64748b",fontSize:11,marginTop:4}}>{item.label}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{background:"rgba(74,222,128,0.06)",border:"1px solid #14532d",borderRadius:10,padding:"14px 18px",marginBottom:16}}>
+          <div style={{color:"#4ade80",fontSize:11,fontFamily:"monospace",letterSpacing:2,marginBottom:6}}>ANÁLISIS DEL ESCENARIO</div>
+          <p style={{color:"#cbd5e1",fontSize:13.5,lineHeight:1.7}}>{sc.desc}</p>
+        </div>
+
+        <div style={{background:"rgba(255,255,255,0.03)",borderRadius:12,border:"1px solid #1e3a4a",overflow:"hidden",marginBottom:16}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
+            <thead>
+              <tr style={{background:"rgba(74,222,128,0.08)"}}>
+                {["Escenario","Demanda","Oferta","P*","Q*","¿Qué pasa?"].map(h=>(
+                  <th key={h} style={{padding:"10px 10px",color:"#4ade80",fontFamily:"monospace",fontWeight:"normal",fontSize:10,borderBottom:"1px solid #1e3a4a",textAlign:"left"}}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([sc,d,s,p,q,w],i)=>(
+                <tr key={sc} style={{background:i%2===0?"transparent":"rgba(255,255,255,0.02)"}}>
+                  <td style={{padding:"9px 10px",color:"#e2e8f0",fontWeight:"bold",borderBottom:"1px solid #1e2d3d"}}>{sc}</td>
+                  <td style={{padding:"9px 10px",color:"#93c5fd",fontFamily:"monospace",borderBottom:"1px solid #1e2d3d"}}>{d}</td>
+                  <td style={{padding:"9px 10px",color:"#fdba74",fontFamily:"monospace",borderBottom:"1px solid #1e2d3d"}}>{s}</td>
+                  <td style={{padding:"9px 10px",color:"#4ade80",fontFamily:"monospace",borderBottom:"1px solid #1e2d3d"}}>{p} €</td>
+                  <td style={{padding:"9px 10px",color:"#60a5fa",fontFamily:"monospace",borderBottom:"1px solid #1e2d3d"}}>{q}</td>
+                  <td style={{padding:"9px 10px",color:"#94a3b8",borderBottom:"1px solid #1e2d3d",fontSize:11}}>{w}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div style={{color:"#475569",fontSize:11,textAlign:"center",fontFamily:"monospace"}}>ProAct 2025-2026 · Grado en Marketing · UFV</div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
